@@ -1,0 +1,81 @@
+bhojan-bandhu-backend
+│
+├── src
+│   ├── main
+│   │   ├── java
+│   │   │   └── com
+│   │   │       └── bhojanbandhu
+│   │   │           └── platform
+│   │   │
+│   │   │               ├── authentication
+│   │   │               │   ├── config
+│   │   │               │   ├── controller
+│   │   │               │   ├── dto
+│   │   │               │   │   ├── request
+│   │   │               │   │   └── response
+│   │   │               │   ├── entity
+│   │   │               │   ├── enums
+│   │   │               │   ├── mapper
+│   │   │               │   ├── repository
+│   │   │               │   ├── security
+│   │   │               │   ├── service
+│   │   │               │   │   └── impl
+│   │   │               │   ├── specification
+│   │   │               │   ├── validator
+│   │   │               │   └── util
+│   │   │
+│   │   │               ├── customer
+│   │   │               ├── vendor
+│   │   │               ├── menu
+│   │   │               ├── ordering
+│   │   │               ├── payment
+│   │   │               ├── subscription
+│   │   │               ├── notification
+│   │   │               ├── review
+│   │   │               ├── admin
+│   │   │               ├── wallet
+│   │   │               ├── coupon
+│   │   │               ├── analytics
+│   │   │               ├── loyalty
+│   │   │               ├── delivery
+│   │   │               ├── report
+│   │   │
+│   │   │               ├── common
+│   │   │               │   ├── dto
+│   │   │               │   ├── entity
+│   │   │               │   ├── enums
+│   │   │               │   ├── mapper
+│   │   │               │   ├── response
+│   │   │               │   ├── util
+│   │   │               │   └── validation
+│   │   │
+│   │   │               ├── config
+│   │   │               ├── exception
+│   │   │               ├── security
+│   │   │               ├── infrastructure
+│   │   │               │   ├── cache
+│   │   │               │   ├── email
+│   │   │               │   ├── file
+│   │   │               │   ├── sms
+│   │   │               │   └── storage
+│   │   │
+│   │   │               ├── integration
+│   │   │               │   ├── payment
+│   │   │               │   ├── maps
+│   │   │               │   └── notification
+│   │   │
+│   │   │               └── scheduler
+│   │   │
+│   │   └── resources
+│   │       ├── db
+│   │       │   └── migration
+│   │       ├── application.yml
+│   │       ├── application-dev.yml
+│   │       └── application-prod.yml
+│   │
+│   └── test
+│
+├── docker
+├── docs
+├── scripts
+└── pom.xml

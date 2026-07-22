@@ -1,0 +1,8 @@
+spring:
+  profiles:
+    active: dev
+
+jwt:
+  secret: 7d4c95d0d9b8c5f7b0f8e2c6a4b1d9e7f3a6c8b5d1e9f2a4c6b8d7e1f5a3b9c
+  access-token-expiration: 900000
+  refresh-token-expiration: 604800000
