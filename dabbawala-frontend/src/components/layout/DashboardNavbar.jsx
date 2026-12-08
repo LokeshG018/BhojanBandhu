@@ -11,7 +11,7 @@ import {
 } from "react-icons/fi";
 
 import SearchBar from "../common/SearchBar";
-import { AuthContext } from "../../context/AuthContext";
+import { AuthContext } from "../../context/contexts";
 
 export default function DashboardNavbar({
   title,

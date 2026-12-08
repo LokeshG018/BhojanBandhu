@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: BhojanBandhu Backend Test
+
+  datasource:
+    url: jdbc:h2:mem:bhojanbandhu_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    show-sql: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migrations
+
+jwt:
+  secret: test-only-bhojanbandhu-jwt-secret-key-minimum-32-characters-long
+  access-token-expiration: 900000
+  refresh-token-expiration: 604800000
+
+app:
+  cors:
+    allowed-origins: http://localhost:5173

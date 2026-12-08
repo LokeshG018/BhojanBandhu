@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { FiCalendar, FiClock, FiCreditCard, FiTruck, FiSearch, FiStar, FiMapPin, FiSmile } from "react-icons/fi";
 import { toast } from "react-hot-toast";
 import { customerService } from "../../services/customerService";
-import { AuthContext } from "../../context/AuthContext";
+import { AuthContext } from "../../context/contexts";
 
 function CustomerDashboard() {
   const { user } = useContext(AuthContext);
@@ -13,32 +13,31 @@ function CustomerDashboard() {
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
 
-  const fetchDashboardData = async () => {
-    try {
-      setLoading(true);
-      // Fetch kitchens (providers)
-      const providersRes = await customerService.getProviders();
-      setProviders(providersRes.data || []);
-
-      // Fetch customer orders
-      const ordersRes = await customerService.getCustomerOrders(user.id);
-      setOrders(ordersRes.data || []);
-
-      // Fetch subscriptions
-      const subsRes = await customerService.getCustomerSubscriptions(user.id);
-      setSubscriptions(subsRes.data || []);
-    } catch (err) {
-      console.error(err);
-      toast.error("Failed to sync dashboard data with server");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    if (user?.id) {
-      fetchDashboardData();
+    let active = true;
+    async function load() {
+      if (!user?.id) return;
+      try {
+        setLoading(true);
+        const [providersRes, ordersRes, subsRes] = await Promise.all([
+          customerService.getProviders({ size: 50 }),
+          customerService.getCustomerOrders(user.id),
+          customerService.getCustomerSubscriptions(user.id),
+        ]);
+        if (!active) return;
+        const providerList = providersRes.data?.content || providersRes.data || [];
+        setProviders(Array.isArray(providerList) ? providerList : []);
+        setOrders(Array.isArray(ordersRes.data) ? ordersRes.data : []);
+        setSubscriptions(Array.isArray(subsRes.data) ? subsRes.data : []);
+      } catch (err) {
+        console.error(err);
+        if (active) toast.error("Failed to sync dashboard data with server");
+      } finally {
+        if (active) setLoading(false);
+      }
     }
+    load();
+    return () => { active = false; };
   }, [user]);
 
   // Order tracking status steps helper
@@ -60,11 +59,15 @@ function CustomerDashboard() {
   };
 
   // Filter providers based on search
-  const filteredProviders = providers.filter(p =>
-    p.orgName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (p.description && p.description.toLowerCase().includes(searchQuery.toLowerCase())) ||
-    p.ownerName.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredProviders = providers.filter((p) => {
+    const q = searchQuery.toLowerCase();
+    return (
+      (p.kitchenName || "").toLowerCase().includes(q) ||
+      (p.description || "").toLowerCase().includes(q) ||
+      (p.city || "").toLowerCase().includes(q) ||
+      (p.ownerName || "").toLowerCase().includes(q)
+    );
+  });
 
   if (loading) {
     return (
@@ -89,7 +92,7 @@ function CustomerDashboard() {
             Smart Dabbawala Customer
           </span>
           <h1 className="mt-2 text-3xl font-extrabold text-stone-950">
-            Welcome back, {user?.name || "Ananya"}!
+            Welcome back, {user?.firstName || "Guest"}!
           </h1>
           <p className="mt-1 text-stone-600">
             Order fresh meals or manage your daily meal subscriptions.
@@ -106,7 +109,7 @@ function CustomerDashboard() {
           { label: "Active Subscriptions", value: `${activeSubsCount} active`, subText: "Daily tiffin delivery", Icon: FiCalendar, color: "text-orange-600 bg-orange-50" },
           { label: "Active Orders", value: `${activeOrdersCount} pending`, subText: "One-time lunches", Icon: FiClock, color: "text-blue-600 bg-blue-50" },
           { label: "Total Completed Orders", value: `${orders.filter(o => o.status === "DELIVERED").length} delivered`, subText: "Delivered on-time", Icon: FiTruck, color: "text-green-600 bg-green-50" },
-          { label: "Wallet Balance", value: "₹1,240", subText: "Auto-pay enabled", Icon: FiCreditCard, color: "text-purple-600 bg-purple-50" }
+          { label: "Remaining Meal Days", value: `${subscriptions.reduce((sum, s) => sum + (s.remainingMealDays || 0), 0)} days`, subText: "Across active plans", Icon: FiCreditCard, color: "text-purple-600 bg-purple-50" }
         ].map(({ label, value, subText, Icon, color }) => (
           <div key={label} className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm transition hover:shadow-md">
             <span className={`grid h-12 w-12 place-items-center rounded-2xl ${color}`}>
@@ -131,10 +134,10 @@ function CustomerDashboard() {
                   Live Tracking
                 </span>
                 <h3 className="text-lg font-extrabold mt-1 text-stone-950">
-                  Order from {order.providerName}
+                  {order.mealName} from {order.kitchenName}
                 </h3>
                 <p className="text-xs text-stone-500 font-bold">
-                  Order ID: ORD-{order.id} • Total: ₹{order.totalAmount}
+                  Order: {order.orderNumber} • Total: ₹{order.totalAmount}
                 </p>
               </div>
               <span className={`rounded-full px-3.5 py-1 text-xs font-extrabold uppercase ${getStatusColor(order.status)}`}>
@@ -211,19 +214,19 @@ function CustomerDashboard() {
                     <div className="h-32 rounded-2xl bg-gradient-to-br from-orange-100 via-yellow-50 to-green-50 relative overflow-hidden flex items-center justify-center">
                       <div className="absolute inset-0 opacity-20 bg-[radial-gradient(#ea580c_1px,transparent_1px)] [background-size:12px_12px]" />
                       <span className="text-stone-400 font-semibold text-sm group-hover:scale-105 transition duration-200 uppercase tracking-widest">
-                        {kitchen.orgName.slice(0, 2)} Kitchen
+                        {(kitchen.kitchenName || "BB").slice(0, 2)} Kitchen
                       </span>
                     </div>
                     <div className="flex justify-between items-start mt-4 gap-2">
                       <h3 className="font-extrabold text-stone-950 text-lg leading-tight group-hover:text-orange-600 transition">
-                        {kitchen.orgName}
+                        {kitchen.kitchenName}
                       </h3>
                       <span className="flex items-center gap-1 rounded-lg bg-yellow-100 text-yellow-800 text-xs px-2 py-0.5 font-extrabold shrink-0">
                         <FiStar className="fill-current" /> {kitchen.rating || "4.8"}
                       </span>
                     </div>
                     <p className="text-xs font-semibold text-stone-400 mt-1 flex items-center gap-1">
-                      <FiMapPin /> Managed by {kitchen.ownerName}
+                      <FiMapPin /> {kitchen.city} • {kitchen.ownerName}
                     </p>
                     <p className="text-stone-500 text-xs mt-3 leading-relaxed line-clamp-2">
                       {kitchen.description || "Fresh home-cooked thalis, daily lunch plans, high-protein tiffins made with love."}
@@ -260,13 +263,13 @@ function CustomerDashboard() {
                     <span className="absolute top-4 right-4 text-[10px] font-extrabold text-green-700 bg-green-100 px-2 py-0.5 rounded-full uppercase tracking-wider">
                       {sub.status}
                     </span>
-                    <strong className="block text-stone-900 font-bold text-sm">Plan ID: #{sub.planId}</strong>
+                    <strong className="block text-stone-900 font-bold text-sm">{sub.planName}</strong>
                     <p className="text-xs text-stone-500 font-semibold mt-1">
-                      Start: {sub.startDate} • End: {sub.endDate}
+                      {sub.kitchenName} • {sub.startDate} to {sub.endDate}
                     </p>
                     <div className="flex justify-between items-center border-t border-stone-200/50 pt-2.5 mt-3">
-                      <span className="text-xs font-bold text-stone-700">Amount paid: ₹{sub.amount}</span>
-                      <span className="text-xs font-extrabold text-orange-600">Active Plan</span>
+                      <span className="text-xs font-bold text-stone-700">Paid: ₹{sub.planPrice}</span>
+                      <span className="text-xs font-extrabold text-orange-600">{sub.remainingMealDays} days left</span>
                     </div>
                   </div>
                 ))}
@@ -284,8 +287,8 @@ function CustomerDashboard() {
                 {orders.filter(o => o.status === "DELIVERED" || o.status === "CANCELLED").slice(0, 5).map(order => (
                   <div key={order.id} className="flex justify-between items-center bg-stone-50 border border-stone-150 rounded-2xl p-3.5 text-xs text-stone-700">
                     <div>
-                      <strong className="font-bold text-stone-950 block">Order ORD-{order.id}</strong>
-                      <span className="text-[10px] text-stone-400 font-bold block mt-0.5">{order.providerName}</span>
+                      <strong className="font-bold text-stone-950 block">{order.orderNumber}</strong>
+                      <span className="text-[10px] text-stone-400 font-bold block mt-0.5">{order.kitchenName}</span>
                     </div>
                     <div className="text-right">
                       <strong className="block text-stone-900">₹{order.totalAmount}</strong>

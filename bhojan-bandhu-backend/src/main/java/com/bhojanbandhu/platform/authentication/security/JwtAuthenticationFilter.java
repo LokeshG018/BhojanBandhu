@@ -5,6 +5,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -15,6 +16,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -29,12 +31,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             FilterChain filterChain)
             throws ServletException, IOException {
 
-        System.out.println("========== JWT FILTER ==========");
-        System.out.println("Request URI : " + request.getRequestURI());
-
         try {
-
-            // Skip authentication endpoints
             if (request.getRequestURI().startsWith("/api/auth")) {
                 filterChain.doFilter(request, response);
                 return;
@@ -42,36 +39,22 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             String authHeader = request.getHeader("Authorization");
 
-            if (!StringUtils.hasText(authHeader)) {
-                System.out.println("Authorization header missing.");
-                filterChain.doFilter(request, response);
-                return;
-            }
-
-            if (!authHeader.startsWith("Bearer ")) {
-                System.out.println("Authorization header is not Bearer.");
+            if (!StringUtils.hasText(authHeader) || !authHeader.startsWith("Bearer ")) {
                 filterChain.doFilter(request, response);
                 return;
             }
 
             String token = authHeader.substring(7);
-
-            System.out.println("JWT Token Found");
-
             String email = jwtService.extractUsername(token);
 
-            System.out.println("Extracted Email : " + email);
-
-            if (email != null &&
+            if (StringUtils.hasText(email) &&
                     SecurityContextHolder.getContext().getAuthentication() == null) {
 
-                UserDetails userDetails =
-                        customUserDetailsService.loadUserByUsername(email);
+                UserDetails userDetails = customUserDetailsService.loadUserByUsername(email);
 
-                System.out.println("Loaded User : " + userDetails.getUsername());
-                System.out.println("Authorities : " + userDetails.getAuthorities());
-
-                if (jwtService.isTokenValid(token, userDetails.getUsername())) {
+                if (userDetails.isEnabled()
+                        && userDetails.isAccountNonLocked()
+                        && jwtService.isTokenValid(token, userDetails.getUsername())) {
 
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(
@@ -80,24 +63,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     userDetails.getAuthorities());
 
                     authentication.setDetails(
-                            new WebAuthenticationDetailsSource()
-                                    .buildDetails(request));
+                            new WebAuthenticationDetailsSource().buildDetails(request));
 
-                    SecurityContextHolder.getContext()
-                            .setAuthentication(authentication);
-
-                    System.out.println("Authentication Successful");
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                    log.debug("Authenticated user={} uri={}", email, request.getRequestURI());
                 } else {
-                    System.out.println("JWT Token Invalid");
+                    log.debug("JWT token invalid or account disabled/locked for uri={}", request.getRequestURI());
                 }
             }
-
         } catch (Exception ex) {
-
             SecurityContextHolder.clearContext();
-
-            System.out.println("JWT Authentication Error");
-            ex.printStackTrace();
+            log.warn("JWT authentication failed for uri={}: {}", request.getRequestURI(), ex.getMessage());
         }
 
         filterChain.doFilter(request, response);

@@ -6,6 +6,12 @@ import {
   FiMapPin,
   FiClock,
   FiInfo,
+  FiShield,
+  FiBell,
+  FiCreditCard,
+  FiTruck,
+  FiMail,
+  FiMonitor,
 } from "react-icons/fi";
 
 export default function Settings() {

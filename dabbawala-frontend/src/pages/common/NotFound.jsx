@@ -2,7 +2,6 @@ import { Link } from "react-router-dom";
 import {
   FiArrowLeft,
   FiHome,
-  FiSearch,
   FiShoppingBag,
 } from "react-icons/fi";
 

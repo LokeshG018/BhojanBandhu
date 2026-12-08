@@ -1,6 +1,5 @@
-import { createContext, useMemo, useState } from "react";
-
-export const ThemeContext = createContext(null);
+import { useMemo, useState } from "react";
+import { ThemeContext } from "./contexts";
 
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() => localStorage.getItem("smart_dabbawala_theme") || "light");

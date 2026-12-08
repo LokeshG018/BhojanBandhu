@@ -1,13 +1,11 @@
-import { useState, useEffect, useContext } from "react";
+import { useState, useEffect } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { FiArrowLeft, FiPlus, FiMinus, FiShoppingBag, FiStar, FiCalendar, FiMapPin, FiCheckCircle } from "react-icons/fi";
 import { toast } from "react-hot-toast";
 import { customerService } from "../../services/customerService";
-import { AuthContext } from "../../context/AuthContext";
 
 function CustomerProviderView() {
   const { providerId } = useParams();
-  const { user } = useContext(AuthContext);
   const navigate = useNavigate();
 
   const [provider, setProvider] = useState(null);
@@ -18,32 +16,33 @@ function CustomerProviderView() {
   // Cart state for meals
   const [cart, setCart] = useState({}); // { mealId: { meal, quantity } }
   const [paymentMethod, setPaymentMethod] = useState("UPI");
+  const [mealSession, setMealSession] = useState("LUNCH");
+  const [orderDate, setOrderDate] = useState(new Date().toISOString().split("T")[0]);
+  const [deliveryAddress, setDeliveryAddress] = useState("");
   const [placingOrder, setPlacingOrder] = useState(false);
 
   // Subscription modal state
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [startDate, setStartDate] = useState(new Date().toISOString().split("T")[0]);
+  const [subAddress, setSubAddress] = useState("");
+  const [subPaymentMethod, setSubPaymentMethod] = useState("UPI");
   const [subscribing, setSubscribing] = useState(false);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
         setLoading(true);
-        // Fetch all providers and find the specific one
-        const providersRes = await customerService.getProviders();
-        const foundProvider = providersRes.data.find(p => p.id === Number(providerId));
-        setProvider(foundProvider || { id: Number(providerId), orgName: "Local Kitchen", ownerName: "Kitchen Chef", rating: 4.8, description: "Homemade fresh healthy meals delivered daily." });
-
-        // Fetch meals
-        const mealsRes = await customerService.getProviderMeals(providerId);
-        setMeals(mealsRes.data);
-
-        // Fetch plans
-        const plansRes = await customerService.getProviderPlans(providerId);
-        setPlans(plansRes.data);
+        const [providerRes, mealsRes, plansRes] = await Promise.all([
+          customerService.getProviderById(providerId),
+          customerService.getProviderMeals(providerId),
+          customerService.getProviderPlans(providerId),
+        ]);
+        setProvider(providerRes.data);
+        setMeals(Array.isArray(mealsRes.data) ? mealsRes.data : []);
+        setPlans(Array.isArray(plansRes.data) ? plansRes.data : []);
       } catch (err) {
         console.error(err);
-        toast.error("Failed to load kitchen details");
+        toast.error(err?.message || "Failed to load kitchen details");
       } finally {
         setLoading(false);
       }
@@ -73,28 +72,34 @@ function CustomerProviderView() {
   };
 
   const handlePlaceOrder = async () => {
-    const { items, totalPrice } = getCartTotals();
+    const { items } = getCartTotals();
     if (items.length === 0) return;
+
+    if (!deliveryAddress.trim()) {
+      toast.error("Please enter a delivery address");
+      return;
+    }
 
     setPlacingOrder(true);
     try {
-      const payload = {
-        customerId: user.id,
-        providerId: Number(providerId),
-        paymentMethod,
-        items: items.map(item => ({
-          mealId: item.meal.id,
-          quantity: item.quantity
-        }))
-      };
-
-      await customerService.placeOrder(payload);
+      await Promise.all(
+        items.map((item) =>
+          customerService.placeOrder({
+            mealId: item.meal.id,
+            quantity: item.quantity,
+            orderDate,
+            mealSession,
+            deliveryAddress: deliveryAddress.trim(),
+            paymentMethod,
+          })
+        )
+      );
       toast.success("Order placed successfully!");
       setCart({});
-      navigate("/customer/dashboard");
+      navigate("/customer/orders");
     } catch (err) {
       console.error(err);
-      toast.error(err.message || "Failed to place order");
+      toast.error(err?.message || "Failed to place order");
     } finally {
       setPlacingOrder(false);
     }
@@ -103,22 +108,25 @@ function CustomerProviderView() {
   const handleSubscribe = async (e) => {
     e.preventDefault();
     if (!selectedPlan) return;
+    if (!subAddress.trim()) {
+      toast.error("Please enter a delivery address");
+      return;
+    }
 
     setSubscribing(true);
     try {
-      const payload = {
-        customerId: user.id,
+      await customerService.createSubscription({
         planId: selectedPlan.id,
-        startDate: startDate
-      };
-
-      await customerService.createSubscription(payload);
+        startDate,
+        deliveryAddress: subAddress.trim(),
+        paymentMethod: subPaymentMethod,
+      });
       toast.success(`Subscribed to ${selectedPlan.name} plan!`);
       setSelectedPlan(null);
-      navigate("/customer/dashboard");
+      navigate("/customer/subscription");
     } catch (err) {
       console.error(err);
-      toast.error(err.message || "Failed to subscribe");
+      toast.error(err?.message || "Failed to subscribe");
     } finally {
       setSubscribing(false);
     }
@@ -135,7 +143,7 @@ function CustomerProviderView() {
     );
   }
 
-  const { items: cartItems, totalQty, totalPrice } = getCartTotals();
+  const { totalQty, totalPrice } = getCartTotals();
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 pb-32">
@@ -151,8 +159,10 @@ function CustomerProviderView() {
             <span className="inline-flex items-center gap-1 rounded-full bg-white/20 backdrop-blur px-3 py-1 text-xs font-bold mb-3">
               <FiMapPin /> Fresh Home Food
             </span>
-            <h1 className="text-3xl font-extrabold">{provider?.orgName}</h1>
-            <p className="text-orange-55 text-sm mt-1">Managed by {provider?.ownerName}</p>
+            <h1 className="text-3xl font-extrabold">{provider?.kitchenName}</h1>
+            <p className="text-orange-55 text-sm mt-1">
+              {provider?.city} • Managed by {provider?.ownerName}
+            </p>
           </div>
         </div>
         <div className="p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -201,8 +211,9 @@ function CustomerProviderView() {
                       {meal.title && <p className="text-xs font-semibold text-orange-700 mt-0.5">{meal.title}</p>}
                       <p className="text-sm text-stone-600 mt-2">{meal.description}</p>
                       <div className="flex items-center gap-4 mt-3 text-xs text-stone-500 font-bold">
-                        {meal.totalCalories && <span>{meal.totalCalories} kcal</span>}
-                        <span>Freshly cooked</span>
+                        {meal.calories && <span>{meal.calories} kcal</span>}
+                        <span>{meal.dietaryType}</span>
+                        <span>{meal.category}</span>
                       </div>
                     </div>
                     
@@ -294,19 +305,38 @@ function CustomerProviderView() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-              <label className="flex items-center gap-2 text-sm font-bold text-stone-700 w-full sm:w-auto justify-between sm:justify-start">
-                Payment:
-                <select
-                  value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value)}
-                  className="rounded-xl border border-stone-300 px-3 py-2 text-sm font-bold outline-none focus:border-orange-500 bg-white"
-                >
-                  <option value="UPI">UPI (Google Pay/PhonePe)</option>
-                  <option value="CARD">Credit/Debit Card</option>
-                  <option value="NET_BANKING">Net Banking</option>
-                  <option value="COD">Cash on Delivery</option>
-                </select>
-              </label>
+              <input
+                type="date"
+                value={orderDate}
+                min={new Date().toISOString().split("T")[0]}
+                onChange={(e) => setOrderDate(e.target.value)}
+                className="rounded-xl border border-stone-300 px-3 py-2 text-sm font-semibold outline-none focus:border-orange-500 bg-white"
+              />
+              <select
+                value={mealSession}
+                onChange={(e) => setMealSession(e.target.value)}
+                className="rounded-xl border border-stone-300 px-3 py-2 text-sm font-bold outline-none focus:border-orange-500 bg-white"
+              >
+                <option value="LUNCH">Lunch</option>
+                <option value="DINNER">Dinner</option>
+              </select>
+              <input
+                type="text"
+                placeholder="Delivery address..."
+                value={deliveryAddress}
+                onChange={(e) => setDeliveryAddress(e.target.value)}
+                className="rounded-xl border border-stone-300 px-3 py-2 text-sm outline-none focus:border-orange-500 bg-white min-w-[200px]"
+              />
+              <select
+                value={paymentMethod}
+                onChange={(e) => setPaymentMethod(e.target.value)}
+                className="rounded-xl border border-stone-300 px-3 py-2 text-sm font-bold outline-none focus:border-orange-500 bg-white"
+              >
+                <option value="UPI">UPI</option>
+                <option value="CARD">Card</option>
+                <option value="NET_BANKING">Net Banking</option>
+                <option value="CASH_ON_DELIVERY">Cash on Delivery</option>
+              </select>
 
               <button
                 onClick={handlePlaceOrder}
@@ -333,11 +363,13 @@ function CustomerProviderView() {
               ✕
             </button>
             <h3 className="text-xl font-extrabold text-stone-950">Confirm Subscription</h3>
-            <p className="text-stone-600 text-sm mt-1">Start daily tiffin deliveries from {provider?.orgName}.</p>
+            <p className="text-stone-600 text-sm mt-1">Start daily tiffin deliveries from {provider?.kitchenName}.</p>
             
             <div className="mt-4 bg-orange-50 rounded-2xl p-4 border border-orange-100">
               <strong className="block text-orange-950 font-bold">{selectedPlan.name}</strong>
-              <p className="text-stone-600 text-sm mt-1">Duration: {selectedPlan.durationDays} days</p>
+              <p className="text-stone-600 text-sm mt-1">
+                {selectedPlan.durationDays} days • {selectedPlan.mealType} • {selectedPlan.mealsPerDay} meal/day
+              </p>
               <div className="mt-2 text-xl font-extrabold text-stone-950">Total Amount: ₹{selectedPlan.price}</div>
             </div>
 
@@ -352,6 +384,31 @@ function CustomerProviderView() {
                   className="rounded-xl border border-stone-300 px-4 py-2.5 font-semibold text-stone-800 outline-none focus:border-orange-500 bg-white"
                   required
                 />
+              </label>
+
+              <label className="grid gap-2 text-sm font-bold text-stone-700">
+                Delivery Address
+                <input
+                  type="text"
+                  placeholder="Flat / Street / Area / Landmark"
+                  value={subAddress}
+                  onChange={(e) => setSubAddress(e.target.value)}
+                  className="rounded-xl border border-stone-300 px-4 py-2.5 font-semibold text-stone-800 outline-none focus:border-orange-500 bg-white"
+                  required
+                />
+              </label>
+
+              <label className="grid gap-2 text-sm font-bold text-stone-700">
+                Payment Method (Demo Gateway)
+                <select
+                  value={subPaymentMethod}
+                  onChange={(e) => setSubPaymentMethod(e.target.value)}
+                  className="rounded-xl border border-stone-300 px-4 py-2.5 font-semibold text-stone-800 outline-none focus:border-orange-500 bg-white"
+                >
+                  <option value="UPI">UPI</option>
+                  <option value="CARD">Card</option>
+                  <option value="NET_BANKING">Net Banking</option>
+                </select>
               </label>
 
               <button

@@ -1,17 +1,26 @@
-// import { useContext } from "react";
+import { useContext } from "react";
 import {
   Navigate,
   Outlet,
   useLocation,
 } from "react-router-dom";
 
-import { AuthContext } from "../context/AuthContext";
+import { AuthContext } from "../context/contexts";
+
+const ROLE_MAP = {
+  ROLE_CUSTOMER: "CUSTOMER",
+  CUSTOMER: "CUSTOMER",
+  ROLE_VENDOR: "VENDOR",
+  VENDOR: "VENDOR",
+  PROVIDER: "VENDOR",
+  ROLE_ADMIN: "ADMIN",
+  ADMIN: "ADMIN",
+};
 
 function ProtectedRoute({ allowedRoles = [] }) {
   const { user, isAuthenticated } = useContext(AuthContext);
   const location = useLocation();
 
-  // User is not logged in
   if (!isAuthenticated || !user) {
     return (
       <Navigate
@@ -22,25 +31,12 @@ function ProtectedRoute({ allowedRoles = [] }) {
     );
   }
 
-  // Convert backend role to frontend role
-  const roleMap = {
-    CUSTOMER: "CUSTOMER",
-    PROVIDER: "VENDOR",
-    VENDOR: "VENDOR",
-    ADMIN: "ADMIN",
-  };
+  const rawRole = user.role?.toUpperCase() || "";
+  const userRole = ROLE_MAP[rawRole] || rawRole.replace(/^ROLE_/, "");
 
-  const userRole =
-    roleMap[user.role] ||
-    user.role?.toUpperCase() ||
-    "";
-
-  // Check role if required
   if (
     allowedRoles.length > 0 &&
-    !allowedRoles.some(
-      role => role.toUpperCase() === userRole
-    )
+    !allowedRoles.some((role) => role.toUpperCase() === userRole)
   ) {
     return (
       <Navigate

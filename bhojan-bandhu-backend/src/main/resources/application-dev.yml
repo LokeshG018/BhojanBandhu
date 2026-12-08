@@ -1,27 +1,23 @@
 server:
-  port: 8080
+  port: ${SERVER_PORT:8080}
 
 spring:
-
   application:
     name: BhojanBandhu Backend
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/bhojanbandhu_db
-    username: postgres
-    password: 83193
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/bhojanbandhu_db}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
     driver-class-name: org.postgresql.Driver
 
   jpa:
     hibernate:
       ddl-auto: validate
-
     open-in-view: false
-
     properties:
       hibernate:
         format_sql: true
-
     show-sql: true
 
   flyway:
@@ -30,21 +26,13 @@ spring:
     locations: classpath:db/migrations
 
 logging:
-
   level:
-
     org.springframework: INFO
-
+    com.bhojanbandhu: DEBUG
     org.hibernate.SQL: DEBUG
 
-    org.hibernate.orm.jdbc.bind: TRACE
-
 management:
-
   endpoints:
-
     web:
-
       exposure:
-
         include: health,info

@@ -15,7 +15,7 @@ import {
   FiChevronRight,
 } from "react-icons/fi";
 
-import { AuthContext } from "../../context/AuthContext";
+import { AuthContext } from "../../context/contexts";
 
 const adminMenu = [
   {
@@ -186,8 +186,8 @@ export default function Sidebar({
 
       {/* Menu */}
 
-      <nav className="flex-1 space-y-2 p-4"></nav>
-             {menu.map((item) => {
+      <nav className="flex-1 space-y-2 p-4">
+        {menu.map((item) => {
           const Icon = item.icon;
 
           return (

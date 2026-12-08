@@ -58,7 +58,7 @@
 import { useContext } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { FiBell, FiGrid, FiLogOut, FiSearch } from "react-icons/fi";
-import { AuthContext } from "../context/AuthContext";
+import { AuthContext } from "../context/contexts";
 
 const navByRole = {
   customer: [

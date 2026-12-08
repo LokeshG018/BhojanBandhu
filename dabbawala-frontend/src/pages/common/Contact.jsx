@@ -57,7 +57,7 @@ function Contact() {
         subject: "Customer Support",
         message: "",
       });
-    } catch (error) {
+    } catch {
       toast.error("Unable to send your message.");
     } finally {
       setLoading(false);

@@ -1,6 +1,5 @@
-import { createContext, useMemo, useState } from "react";
-
-export const UserContext = createContext(null);
+import { useMemo, useState } from "react";
+import { UserContext } from "./contexts";
 
 export function UserProvider({ children }) {
   const [profile, setProfile] = useState(null);

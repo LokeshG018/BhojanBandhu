@@ -1,209 +1,90 @@
-import {
-  FiBell,
-  FiCheckCircle,
-  FiClock,
-  FiCreditCard,
-  FiGift,
-  FiShoppingBag,
-  FiTruck,
-} from "react-icons/fi";
-
-const notifications = [
-  {
-    id: 1,
-    title: "Order Delivered",
-    message: "Your Veg Deluxe Thali has been delivered successfully.",
-    time: "10 mins ago",
-    type: "order",
-    read: false,
-  },
-  {
-    id: 2,
-    title: "Meal is on the Way",
-    message: "Your order is out for delivery and will arrive in 15 minutes.",
-    time: "30 mins ago",
-    type: "delivery",
-    read: false,
-  },
-  {
-    id: 3,
-    title: "Payment Successful",
-    message: "₹799 has been debited for your monthly subscription.",
-    time: "Today, 9:15 AM",
-    type: "payment",
-    read: true,
-  },
-  {
-    id: 4,
-    title: "Special Offer",
-    message: "Get 20% OFF on your next family meal plan this weekend.",
-    time: "Yesterday",
-    type: "offer",
-    read: true,
-  },
-  {
-    id: 5,
-    title: "Subscription Renewed",
-    message: "Your Lunch Subscription has been renewed successfully.",
-    time: "2 days ago",
-    type: "subscription",
-    read: true,
-  },
-];
-
-function getIcon(type) {
-  switch (type) {
-    case "order":
-      return <FiShoppingBag className="text-orange-600" size={22} />;
-    case "delivery":
-      return <FiTruck className="text-blue-600" size={22} />;
-    case "payment":
-      return <FiCreditCard className="text-green-600" size={22} />;
-    case "offer":
-      return <FiGift className="text-pink-600" size={22} />;
-    case "subscription":
-      return <FiCheckCircle className="text-purple-600" size={22} />;
-    default:
-      return <FiBell className="text-orange-600" size={22} />;
-  }
-}
+import { useEffect, useState } from "react";
+import { FiBell, FiCheck } from "react-icons/fi";
+import { toast } from "react-hot-toast";
+import { notificationService } from "../../services/notificationService";
 
 export default function Notifications() {
-  const unreadCount = notifications.filter(
-    (item) => !item.read
-  ).length;
+  const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const res = await notificationService.getMyNotifications();
+        if (!active) return;
+        setNotifications(Array.isArray(res.data) ? res.data : []);
+      } catch (err) {
+        if (active) toast.error(err?.message || "Failed to load notifications");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    load();
+    return () => { active = false; };
+  }, []);
+
+  const handleMarkRead = async (id) => {
+    try {
+      await notificationService.markAsRead(id);
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
+      );
+    } catch (err) {
+      toast.error(err?.message || "Failed to update notification");
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="grid min-h-[50vh] place-items-center">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-orange-200 border-t-orange-600" />
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-3xl font-extrabold text-stone-900">
-            Notifications
-          </h1>
-
-          <p className="mt-2 text-stone-500">
-            Stay updated with your orders, subscriptions,
-            payments, offers, and delivery status.
-          </p>
-        </div>
-
-        <button className="rounded-2xl bg-orange-600 px-5 py-3 font-bold text-white transition hover:bg-orange-700">
-          Mark All as Read
-        </button>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl font-extrabold text-stone-900">Notifications</h1>
+        <p className="mt-1 text-stone-500">Order and subscription updates from your kitchens.</p>
       </div>
 
-      {/* Summary Cards */}
-
-      <div className="grid gap-6 md:grid-cols-3">
-        <div className="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
-          <p className="text-sm font-medium text-stone-500">
-            Total Notifications
-          </p>
-
-          <h2 className="mt-2 text-3xl font-extrabold text-stone-900">
-            {notifications.length}
-          </h2>
+      {notifications.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-stone-300 bg-white p-12 text-center">
+          <FiBell className="mx-auto text-4xl text-stone-300" />
+          <p className="mt-3 font-bold text-stone-700">You're all caught up!</p>
         </div>
-
-        <div className="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
-          <p className="text-sm font-medium text-stone-500">
-            Unread
-          </p>
-
-          <h2 className="mt-2 text-3xl font-extrabold text-orange-600">
-            {unreadCount}
-          </h2>
-        </div>
-
-        <div className="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
-          <p className="text-sm font-medium text-stone-500">
-            Last Updated
-          </p>
-
-          <div className="mt-2 flex items-center gap-2">
-            <FiClock className="text-orange-600" />
-
-            <span className="font-semibold text-stone-700">
-              Just Now
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Notification List */}
-
-      <div className="rounded-3xl border border-stone-200 bg-white shadow-sm">
-        <div className="border-b border-stone-200 p-6">
-          <h2 className="text-xl font-bold text-stone-900">
-            Recent Notifications
-          </h2>
-        </div>
-
-        <div className="divide-y divide-stone-200">
-          {notifications.map((item) => (
+      ) : (
+        <div className="grid gap-3">
+          {notifications.map((n) => (
             <div
-              key={item.id}
-              className={`flex gap-4 p-6 transition hover:bg-stone-50 ${
-                !item.read ? "bg-orange-50/50" : ""
+              key={n.id}
+              className={`rounded-2xl border p-4 flex items-start justify-between gap-4 ${
+                n.isRead ? "border-stone-200 bg-white" : "border-orange-200 bg-orange-50/50"
               }`}
             >
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-stone-100">
-                {getIcon(item.type)}
-              </div>
-
-              <div className="flex-1">
-                <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-                  <div>
-                    <h3 className="font-bold text-stone-900">
-                      {item.title}
-                    </h3>
-
-                    <p className="mt-1 text-sm leading-6 text-stone-600">
-                      {item.message}
-                    </p>
-                  </div>
-
-                  {!item.read && (
-                    <span className="rounded-full bg-orange-100 px-3 py-1 text-xs font-bold text-orange-700">
-                      New
-                    </span>
-                  )}
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-stone-600">
+                    {n.type}
+                  </span>
+                  <h3 className="font-bold text-stone-900">{n.title}</h3>
                 </div>
-
-                <p className="mt-3 text-sm text-stone-500">
-                  {item.time}
-                </p>
+                <p className="mt-1 text-sm text-stone-600">{n.message}</p>
               </div>
+              {!n.isRead && (
+                <button
+                  onClick={() => handleMarkRead(n.id)}
+                  className="inline-flex items-center gap-1 rounded-full bg-orange-600 px-3 py-1 text-xs font-bold text-white hover:bg-orange-700 shrink-0"
+                >
+                  <FiCheck /> Mark read
+                </button>
+              )}
             </div>
           ))}
         </div>
-      </div>
-
-      {/* Bottom Information */}
-
-      <div className="rounded-3xl border border-orange-200 bg-orange-50 p-6">
-        <div className="flex items-start gap-4">
-          <FiBell className="mt-1 text-2xl text-orange-600" />
-
-          <div>
-            <h3 className="font-bold text-stone-900">
-              Notification Preferences
-            </h3>
-
-            <p className="mt-2 leading-7 text-stone-600">
-              You can customize order updates, promotional
-              offers, payment alerts, and subscription
-              reminders from your account settings.
-            </p>
-
-            <button className="mt-5 rounded-xl bg-orange-600 px-5 py-3 font-semibold text-white transition hover:bg-orange-700">
-              Manage Preferences
-            </button>
-          </div>
-        </div>
-      </div>
+      )}
     </div>
   );
 }

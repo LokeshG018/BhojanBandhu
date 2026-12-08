@@ -1,7 +1,10 @@
-// import api from "./api";
+import api from "./api";
 
-// export const orderService = {
-//   track: (orderId) => api.get(`/public/track-order/${orderId}`),
-//   detail: (orderId) => api.get(`/orders/${orderId}`),
-//   updateStatus: (orderId, payload) => api.patch(`/orders/${orderId}/status`, payload),
-// };
+export const orderService = {
+  createOrder: (payload) => api.post("/orders", payload),
+  getOrderById: (orderId) => api.get(`/orders/${orderId}`),
+  getCustomerOrders: (customerId) => api.get(`/orders/customer/${customerId}`),
+  getProviderOrders: (providerId, date) =>
+    api.get(`/orders/provider/${providerId}`, { params: date ? { date } : undefined }),
+  updateOrderStatus: (orderId, status) => api.patch(`/orders/${orderId}/status`, { status }),
+};

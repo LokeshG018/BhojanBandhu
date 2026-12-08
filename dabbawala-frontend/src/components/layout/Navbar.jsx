@@ -93,7 +93,7 @@ import {
   FiChevronDown,
 } from "react-icons/fi";
 
-import { AuthContext } from "../../context/AuthContext";
+import { AuthContext } from "../../context/contexts";
 
 const menu = [
   {
